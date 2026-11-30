@@ -51,10 +51,17 @@
 ## AWS resources
 | Resource | Stack | Created | ~Cost/day | Status |
 |---|---|---|---|---|
-| Budget `bootcamp-monthly` | (console) | 2026-11-23 | free | ✅ active |
-| CDKToolkit (S3 staging bucket, ECR repo, 5 IAM roles, SSM param) | CDKToolkit | 2026-11-23 | ~$0 (cents/month) | ✅ keep until Day 7 |
-| DynamoDB table catalog-products-dev (on-demand, key id; created by owner in Console) | (no stack) | 2026-11-26 | ~$0 | ✅ delete at Day D teardown |
-| S3 bucket catalog-images-dev-punpao (private, Block Public Access on; created by owner) + 1 test image (70 B) | (no stack) | 2026-11-27 | ~$0 | ✅ empty + delete at Day D teardown |
+| Budget `bootcamp-monthly` | (console) | 2026-11-23 | free | ✅ kept (safety alert) |
+| CDKToolkit (staging S3 bucket, ECR repo, 5 IAM roles, SSM param) | CDKToolkit | 2026-11-23 | ~$0 | 🗑️ deleted 2026-11-30 (stack + retained bucket) |
+| DynamoDB table catalog-products-dev | (no stack) | 2026-11-26 | ~$0 | 🗑️ deleted 2026-11-30 |
+| S3 bucket catalog-images-dev-punpao (2 test images) | (no stack) | 2026-11-27 | ~$0 | 🗑️ emptied + deleted 2026-11-30 |
+| ECR repository catalog | (no stack) | 2026-11-28 | ~$0.01 | 🗑️ deleted 2026-11-30 |
+| Secrets Manager secret catalog/jwt-secret | (no stack) | 2026-11-28 | ~$0.40/month | 🗑️ force-deleted 2026-11-30 |
+| IAM roles catalog-task-role, catalog-execution-role | (no stack) | 2026-11-28 | free | 🗑️ deleted 2026-11-30 |
+| ECS cluster, service, task defs, ALB, target group, 2 SGs, log group (2nd deploy) | (no stack) | 2026-11-28 | ~$1/day | 🗑️ deleted 2026-11-30 |
+| 2 ECS console CloudFormation stacks (ECS-Console-V2-Service-…) | — | 2026-11-28 | free | 🗑️ deleted 2026-11-30 |
+
+Final check 2026-11-30 (ap-southeast-2): 0 clusters, 0 ALBs, 0 target groups, 0 NAT, 0 EC2, 0 Elastic IPs, 0 S3 buckets, 0 ECR repos, 0 DynamoDB tables, 0 secrets, 0 catalog/cdk roles, 0 stacks, 0 log groups. Only the budget remains.
 
 ## Session log
 - 2026-11-23: Day 0. Checked AWS identity, sign-in method and IAM (0 users, admin role via `aws login`). Found budget and free plan already set up. All tools installed. Created folder and progress file.
@@ -88,3 +95,6 @@
 - 2026-11-27: S3 presigned PUT image upload: FileStorage port + S3FileStorage adapter, POST /products/:id/image-upload-url (admin, zod enum, server-made key, 503 when UPLOAD_BUCKET unset). Found + fixed 2 SDK traps offline: empty-body CRC32 checksum in URL (requestChecksumCalculation WHEN_REQUIRED) and Content-Type not signed (signableHeaders). 48/48 tests, 10/10 mutants caught. No bucket created yet. Not committed.
 - 2026-11-28: Product images step 2: FileStorage.exists (HeadObject, NotFound→false, other errors rethrown) + createDownloadUrl (GetObject presign); Product.imageKey + repo.setImageKey (in-memory copy; Dynamo UpdateItem SET + attribute_exists(id), ConditionalCheckFailed→undefined); PUT /products/:id/image (admin, 503/400 pattern for THIS id/404/400 not uploaded/200); GET responses never show imageKey, add imageUrl (900 s) via toResponse. Shared tests/fakeFileStorage.ts. 78/78, 18/18 mutants caught. Note: task role needs s3:ListBucket or missing keys give 403 → 500. Not committed.
 - 2026-11-28: Real-time WebSocket: EventBus port + InMemoryEventBus (EventEmitter, subscriber errors caught so a bad listener can't 500 a POST), POST /products publishes product.created (fields picked explicitly), src/realtime/websocket.ts (/ws on the same port, hello, broadcast to OPEN clients, 30 s ping/terminate heartbeat via WeakSet, maxPayload 1 KiB, close() → 1001), server.ts closes ws before server.close. 92/92, 14/14 mutants caught (once-vs-on survived first → added repeat-publish tests). Real server: event 0 ms after POST, SIGTERM → client 1001, exit 0. In-memory bus = per task only. Not committed.
+- 2026-11-28: First manual ECS Fargate deploy worked (ALB /health 200, /products from DynamoDB, request-id traced in CloudWatch). Then reset at owner's request to redo the deploy from scratch: deleted service, ALB, TG, SGs, task def, cluster, log group, 2 IAM roles. Kept secret, ECR, DynamoDB, S3.
+- 2026-11-28: Owner asked to bring the 2 IAM roles back; re-created with the same trust + policies.
+- 2026-11-30: Interview done. Full AWS teardown at owner's request; everything deleted except the budget alert.
